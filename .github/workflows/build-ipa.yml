@@ -4,12 +4,13 @@ env:
   HOMEBREW_NO_AUTO_UPDATE: "1"
 jobs:
   build:
-    # Sử dụng phiên bản macOS cụ thể, ổn định
+    # Sử dụng phiên bản macOS ổn định và được hỗ trợ
     runs-on: macos-15
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
-      
+      - name: Checkout code
+        uses: actions/checkout@v4
+
       # Tải SDK iOS để đảm bảo xcodebuild có đủ platform
       - name: Download iOS Platform
         run: xcodebuild -downloadPlatform iOS
@@ -27,15 +28,30 @@ jobs:
             R=$(dirname "$(find src -name project.yml | head -1)")
             echo "ROOT=$R" >> "$GITHUB_ENV"
           fi
+
       - name: Install xcodegen
         run: brew install xcodegen
-      - name: Build
+
+      - name: Build unsigned IPA
         run: |
           set -o pipefail
           cd "$ROOT"
           xcodegen generate
           xcodebuild -list -project TrendForge.xcodeproj
-          xcodebuild -project TrendForge.xcodeproj -scheme TrendForge -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" CODE_SIGN_ENTITLEMENTS="" build 2>&1 | tee build.log
+          
+          # Thực hiện build không dấu (unsigned)
+          xcodebuild -project TrendForge.xcodeproj \
+            -scheme TrendForge \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGN_ENTITLEMENTS="" \
+            build 2>&1 | tee build.log
+
       - name: Package IPA
         run: |
           cd "$ROOT"
@@ -46,12 +62,14 @@ jobs:
           cp -R "$APP" Payload/
           zip -qr TrendForge-unsigned.ipa Payload
           ls -la TrendForge-unsigned.ipa
+
       - name: Upload IPA
         uses: actions/upload-artifact@v4
         with:
           name: TrendForge-unsigned-ipa
           path: "**/TrendForge-unsigned.ipa"
           if-no-files-found: warn
+
       - name: Upload logs
         if: always()
         uses: actions/upload-artifact@v4
