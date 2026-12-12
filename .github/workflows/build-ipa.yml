@@ -4,11 +4,16 @@ env:
   HOMEBREW_NO_AUTO_UPDATE: "1"
 jobs:
   build:
-    # Đã sửa từ macos-14 thành macos-latest để tránh lỗi unsupported
-    runs-on: macos-latest
+    # Sử dụng phiên bản macOS cụ thể, ổn định
+    runs-on: macos-15
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+      
+      # Tải SDK iOS để đảm bảo xcodebuild có đủ platform
+      - name: Download iOS Platform
+        run: xcodebuild -downloadPlatform iOS
+
       - name: Locate source
         run: |
           set -x
