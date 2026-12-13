@@ -1,10 +1,13 @@
 name: build-ipa
 on: [push, workflow_dispatch]
+
 env:
   HOMEBREW_NO_AUTO_UPDATE: "1"
+  # Chỉ định Xcode mới hơn để hỗ trợ các package Swift hiện đại
+  DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+
 jobs:
   build:
-    # Sử dụng phiên bản macOS ổn định và được hỗ trợ
     runs-on: macos-15
     timeout-minutes: 45
     steps:
@@ -39,23 +42,23 @@ jobs:
           xcodegen generate
           xcodebuild -list -project TrendForge.xcodeproj
           
-          # Thực hiện build không dấu (unsigned)
+          # Thực hiện archive không dấu (unsigned)
           xcodebuild -project TrendForge.xcodeproj \
             -scheme TrendForge \
             -configuration Release \
             -sdk iphoneos \
             -destination 'generic/platform=iOS' \
-            -derivedDataPath build \
+            -archivePath "$RUNNER_TEMP/TrendForge.xcarchive" \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
             CODE_SIGN_ENTITLEMENTS="" \
-            build 2>&1 | tee build.log
+            archive 2>&1 | tee build.log
 
       - name: Package IPA
         run: |
-          cd "$ROOT"
-          APP=$(find build/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" | head -1)
+          # Tìm file .app trong thư mục archive vừa tạo
+          APP=$(find "$RUNNER_TEMP/TrendForge.xcarchive/Products/Applications" -maxdepth 1 -name "*.app" | head -1)
           echo "app=$APP"
           rm -rf Payload Payload.zip
           mkdir -p Payload
